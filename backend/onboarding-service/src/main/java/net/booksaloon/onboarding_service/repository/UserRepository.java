@@ -11,18 +11,30 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificationExecutor<User> {
 
 	@Override
-	@EntityGraph(attributePaths = { "role", "shop" })
+	@EntityGraph(attributePaths = "shop")
 	Page<User> findAll(Specification<User> specification, Pageable pageable);
+
+	@EntityGraph(attributePaths = "userRoles.role")
+	List<User> findByShopIdAndStatusNotOrderByCreatedAt(UUID shopId, UserStatus status);
+
+	Optional<User> findByIdAndShopIdAndStatusNot(UUID id, UUID shopId, UserStatus status);
 
 	long countByStatus(UserStatus status);
 
-	long countByRoleNameAndStatusNot(RoleName role, UserStatus status);
+	/** Someone with two roles is counted once for each. */
+	@Query("""
+			select count(u) from UserRole userRole join userRole.user u
+			where userRole.role.name = :role and userRole.status <> DELETED and u.status <> DELETED""")
+	long countWithRole(RoleName role);
+
+	List<User> findByMobileNumberAndStatusNot(String mobileNumber, UserStatus status);
 
 	/** Pass a null id for a user who is not saved yet. */
 	@Query("""
@@ -30,19 +42,18 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 			where u.mobileNumber = :mobileNumber and u.status <> :deleted and (:id is null or u.id <> :id)""")
 	boolean existsOtherWithMobileNumber(String mobileNumber, UUID id, UserStatus deleted);
 
-	@EntityGraph(attributePaths = "role")
-	Optional<User> findWithRoleById(UUID id);
+	@EntityGraph(attributePaths = "userRoles.role")
+	Optional<User> findWithRolesById(UUID id);
 
-	@EntityGraph(attributePaths = "role")
+	@EntityGraph(attributePaths = "userRoles.role")
 	Optional<User> findByGoogleIdAndStatusNot(String googleId, UserStatus status);
 
-	@EntityGraph(attributePaths = "role")
+	@EntityGraph(attributePaths = "userRoles.role")
 	Optional<User> findByEmailIgnoreCaseAndStatusNot(String email, UserStatus status);
 
-	@EntityGraph(attributePaths = "role")
+	@EntityGraph(attributePaths = "userRoles.role")
 	Optional<User> findByMobileNumberAndMobileVerifiedTrueAndStatusNot(String mobileNumber, UserStatus status);
 
-	@EntityGraph(attributePaths = "role")
 	Optional<User> findFirstByMobileNumberAndMobileVerifiedFalseAndGoogleIdIsNullAndPasswordHashIsNullAndStatusNotOrderByCreatedAt(
 			String mobileNumber, UserStatus status);
 

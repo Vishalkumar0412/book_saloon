@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import net.booksaloon.onboarding_service.constant.ApiUrls;
-import net.booksaloon.onboarding_service.dto.requestDto.ShopImageRequest;
+import net.booksaloon.onboarding_service.dto.requestDto.ShopImageOrderRequest;
 import net.booksaloon.onboarding_service.dto.requestDto.ShopOpenRequest;
 import net.booksaloon.onboarding_service.dto.requestDto.ShopRequest;
 import net.booksaloon.onboarding_service.dto.requestDto.ShopServiceRequest;
@@ -108,11 +108,11 @@ public class AdminShopController {
 		return ApiResponse.success("Service deleted", null);
 	}
 
-	@PostMapping(ApiUrls.ADMIN_SHOP_IMAGES)
-	@ResponseStatus(HttpStatus.CREATED)
-	public ApiResponse<Void> addImage(@PathVariable UUID id, @Valid @RequestBody ShopImageRequest request) {
-		adminShopService.addImage(id, request);
-		return ApiResponse.success(HttpStatus.CREATED, "Image added", null);
+	/** Admins can reorder and delete images, but not add new ones. */
+	@PutMapping(ApiUrls.ADMIN_SHOP_IMAGES)
+	public ApiResponse<Void> reorderImages(@PathVariable UUID id, @Valid @RequestBody ShopImageOrderRequest request) {
+		adminShopService.reorderImages(id, request.getImageIds());
+		return ApiResponse.success("Image order saved", null);
 	}
 
 	@DeleteMapping(ApiUrls.ADMIN_SHOP_IMAGE)

@@ -7,6 +7,7 @@ import net.booksaloon.onboarding_service.enums.RoleName;
 import net.booksaloon.onboarding_service.enums.UserStatus;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /** A user as shown to admins. */
@@ -26,7 +27,7 @@ public class AdminUserResponse {
 
 	private final Boolean isMobileVerified;
 
-	private final RoleName role;
+	private final Set<RoleName> roles;
 
 	private final UserStatus status;
 
@@ -37,7 +38,7 @@ public class AdminUserResponse {
 
 	public static AdminUserResponse from(User user) {
 		return new AdminUserResponse(user.getId(), user.getFullName(), user.getEmail(), user.isEmailVerified(),
-				user.getMobileNumber(), user.isMobileVerified(), user.getRole().getName(), user.getStatus(),
+				user.getMobileNumber(), user.isMobileVerified(), user.getRoles(), user.getStatus(),
 				ReferenceResponse.from(user.getShop()), user.getCreatedAt());
 	}
 

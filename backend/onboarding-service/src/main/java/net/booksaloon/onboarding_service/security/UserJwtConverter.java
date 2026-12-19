@@ -12,12 +12,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
  * Loads the user behind a token on every request, so suspending or deleting a user, or changing
- * their role, takes effect at once. The authentication name is the user's id.
+ * their roles, takes effect at once. The authentication name is the user's id.
  */
 @Component
 @RequiredArgsConstructor
@@ -27,11 +26,12 @@ public class UserJwtConverter implements Converter<Jwt, AbstractAuthenticationTo
 
 	@Override
 	public AbstractAuthenticationToken convert(Jwt jwt) {
-		User user = userRepository.findWithRoleById(UUID.fromString(jwt.getSubject()))
+		User user = userRepository.findWithRolesById(UUID.fromString(jwt.getSubject()))
 				.filter(found -> found.getStatus() == UserStatus.ACTIVE)
 				.orElseThrow(() -> new DisabledException("User is not active"));
 		return new JwtAuthenticationToken(jwt,
-				List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().getName())), user.getId().toString());
+				user.getRoles().stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList(),
+				user.getId().toString());
 	}
 
 }

@@ -7,7 +7,7 @@ const userSchema = z.object({
   fullName: z.string().nullable(),
   email: z.string().nullable(),
   mobileNumber: z.string().nullable(),
-  role: z.enum(['ADMIN', 'SHOP_OWNER', 'STAFF', 'CUSTOMER']),
+  roles: z.array(z.enum(['ADMIN', 'SHOP_OWNER', 'STAFF', 'CUSTOMER'])),
 })
 
 /** What every login endpoint returns, and what is saved in the browser. */

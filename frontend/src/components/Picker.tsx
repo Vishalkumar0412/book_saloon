@@ -49,7 +49,7 @@ export function Picker({ label, name, source, initial = null, error, emptyText }
             ))}
             {options.data?.length === 0 && <li className="px-3 py-1">{search ? 'No match' : emptyText}</li>}
             {options.isPending && <li className="px-3 py-1">Loading</li>}
-            {options.isError && <li className="px-3 py-1 text-error">{options.error.message}</li>}
+            {options.isError && <li className="px-3 py-1 text-danger">{options.error.message}</li>}
           </ul>
         </>
       )}

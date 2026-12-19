@@ -3,6 +3,8 @@ package net.booksaloon.onboarding_service.controller;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import net.booksaloon.onboarding_service.constant.ApiUrls;
+import net.booksaloon.onboarding_service.entity.Shop;
+import net.booksaloon.onboarding_service.entity.ShopImage;
 import net.booksaloon.onboarding_service.entity.User;
 import net.booksaloon.onboarding_service.enums.RoleName;
 import net.booksaloon.onboarding_service.repository.RoleRepository;
@@ -24,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -79,7 +84,7 @@ class AdminControllerTests {
 
 		call("PUT", USERS + "/" + id, user("Renamed", "CUSTOMER", null)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.fullName").value("Renamed"))
-				.andExpect(jsonPath("$.data.role").value("CUSTOMER"));
+				.andExpect(jsonPath("$.data.roles").value(contains("CUSTOMER")));
 		call("PATCH", USERS + "/" + id + "/status", "{\"status\":\"SUSPENDED\"}").andExpect(status().isOk());
 		call("GET", USERS + "?status=SUSPENDED&search=Renamed", null)
 				.andExpect(jsonPath("$.data.items[*].id").value(hasItem(id)));
@@ -88,23 +93,54 @@ class AdminControllerTests {
 	}
 
 	@Test
+	void givesAndTakesAwayRoles() throws Exception {
+		String owner = createUser("Owner", "SHOP_OWNER", null);
+		String shop = createShop("Glow", owner, null);
+		String url = USERS + "/" + owner;
+
+		call("PUT", url, user("Owner", "CUSTOMER", null)).andExpect(status().isConflict());
+		call("PUT", url, user("Owner", "SHOP_OWNER,CUSTOMER,STAFF", shop)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.roles").value(containsInAnyOrder("SHOP_OWNER", "CUSTOMER", "STAFF")))
+				.andExpect(jsonPath("$.data.shop.id").value(shop));
+		for (String role : List.of("SHOP_OWNER", "CUSTOMER", "STAFF")) {
+			call("GET", USERS + "?search=" + tag + "&role=" + role, null)
+					.andExpect(jsonPath("$.data.totalItems").value(1))
+					.andExpect(jsonPath("$.data.items[0].roles.length()").value(3));
+		}
+
+		call("PUT", url, user("Owner", "SHOP_OWNER", null)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.roles").value(contains("SHOP_OWNER")))
+				.andExpect(jsonPath("$.data.shop").isEmpty());
+		call("GET", USERS + "?search=" + tag + "&role=STAFF", null)
+				.andExpect(jsonPath("$.data.totalItems").value(0));
+		// A role that was taken away can be given back.
+		call("PUT", url, user("Owner", "SHOP_OWNER,CUSTOMER", null)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.roles.length()").value(2));
+	}
+
+	@Test
 	void rejectsInvalidUsers() throws Exception {
 		createUser("First", "CUSTOMER", null);
-		String sameEmail = "{\"fullName\":\"B\",\"role\":\"CUSTOMER\",\"email\":\"FIRST-%s@example.com\"}".formatted(tag);
+		String sameEmail = "{\"fullName\":\"B\",\"roles\":[\"CUSTOMER\"],\"email\":\"FIRST-%s@example.com\"}".formatted(tag);
 		call("POST", USERS, sameEmail).andExpect(status().isConflict());
-		call("POST", USERS, "{\"fullName\":\"B\",\"role\":\"CUSTOMER\"}").andExpect(status().isBadRequest());
+		call("POST", USERS, "{\"fullName\":\"B\",\"roles\":[\"CUSTOMER\"]}").andExpect(status().isBadRequest());
 		call("POST", USERS, "{\"fullName\":\"\",\"email\":\"x\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.data.fullName").exists()).andExpect(jsonPath("$.data.email").exists())
-				.andExpect(jsonPath("$.data.role").exists());
+				.andExpect(jsonPath("$.data.roles").exists());
 		call("POST", USERS, user("Staff without shop", "STAFF", null)).andExpect(status().isBadRequest());
 		call("POST", USERS, user("New admin", "ADMIN", null)).andExpect(status().isBadRequest());
+		call("POST", USERS, user("Hidden admin", "CUSTOMER,ADMIN", null)).andExpect(status().isBadRequest());
+		call("POST", USERS, user("No role", "CUSTOMER", null).replace("\"CUSTOMER\"", ""))
+				.andExpect(status().isBadRequest());
+		call("POST", USERS, user("Null role", "CUSTOMER", null).replace("\"CUSTOMER\"", "null"))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test
 	void adminAccountsCannotBeChanged() throws Exception {
 		User admin = new User();
 		admin.setEmail("admin-" + tag + "@example.com");
-		admin.setRole(roles.findByName(RoleName.ADMIN).orElseThrow());
+		admin.addRole(roles.findByName(RoleName.ADMIN).orElseThrow());
 		users.saveAndFlush(admin);
 
 		call("DELETE", USERS + "/" + admin.getId(), null).andExpect(status().isForbidden());
@@ -145,10 +181,14 @@ class AdminControllerTests {
 				.andExpect(status().isBadRequest());
 		call("POST", url + "/services", service("Haircut", "250.50")).andExpect(status().isCreated());
 		call("POST", url + "/services", service("Free", "-1")).andExpect(status().isBadRequest());
-		call("POST", url + "/images", "{\"imageUrl\":\"https://example.com/a.jpg\",\"displayOrder\":1}")
-				.andExpect(status().isCreated());
-		call("POST", url + "/images", "{\"imageUrl\":\"javascript:alert(1)\",\"displayOrder\":1}")
-				.andExpect(status().isBadRequest());
+		// Admins cannot add images, so save them directly
+		String first = saveImage(shop, 0);
+		String second = saveImage(shop, 1);
+		call("POST", url + "/images", "{\"imageUrl\":\"https://example.com/a.jpg\"}")
+				.andExpect(status().isMethodNotAllowed());
+		call("PUT", url + "/images", imageOrder(second)).andExpect(status().isConflict());
+		call("PUT", url + "/images", imageOrder(second, second)).andExpect(status().isConflict());
+		call("PUT", url + "/images", imageOrder(second, first)).andExpect(status().isOk());
 
 		String body = call("GET", url, null).andExpect(jsonPath("$.data.name").value("Glow 2"))
 				.andExpect(jsonPath("$.data.isOpen").value(true))
@@ -158,11 +198,13 @@ class AdminControllerTests {
 				.andExpect(jsonPath("$.data.staff[0].id").value(staff))
 				.andReturn().getResponse().getContentAsString();
 		String service = JsonPath.read(body, "$.data.services[0].id");
-		String image = JsonPath.read(body, "$.data.images[0].id");
+		assertThat(JsonPath.<List<String>>read(body, "$.data.images[*].id")).containsExactly(second, first);
 		call("PUT", url + "/services/" + service, service("Trim", "100")).andExpect(status().isOk());
 		call("DELETE", url + "/services/" + service, null).andExpect(status().isOk());
 		call("DELETE", url + "/services/" + service, null).andExpect(status().isNotFound());
-		call("DELETE", url + "/images/" + image, null).andExpect(status().isOk());
+		call("DELETE", url + "/images/" + first, null).andExpect(status().isOk());
+		call("PUT", url + "/images", imageOrder(second, first)).andExpect(status().isConflict());
+		call("DELETE", url + "/images/" + second, null).andExpect(status().isOk());
 
 		call("DELETE", USERS + "/" + owner, null).andExpect(status().isConflict());
 		call("DELETE", url, null).andExpect(status().isOk());
@@ -213,6 +255,19 @@ class AdminControllerTests {
 				.andExpect(jsonPath("$.data[?(@.state != 'SUCCESS')]").isEmpty());
 	}
 
+	private String saveImage(String shopId, int displayOrder) {
+		ShopImage image = new ShopImage();
+		image.setShop(em.getReference(Shop.class, UUID.fromString(shopId)));
+		image.setImageUrl("https://example.com/%d.jpg".formatted(displayOrder));
+		image.setDisplayOrder(displayOrder);
+		em.persist(image);
+		return image.getId().toString();
+	}
+
+	private String imageOrder(String... ids) {
+		return "{\"imageIds\":[\"%s\"]}".formatted(String.join("\",\"", ids));
+	}
+
 	private String createUser(String name, String role, String shopId) throws Exception {
 		return id(call("POST", USERS, user(name, role, shopId)).andExpect(status().isCreated()));
 	}
@@ -222,9 +277,10 @@ class AdminControllerTests {
 				.andExpect(jsonPath("$.data.status").value("PENDING")));
 	}
 
-	private String user(String name, String role, String shopId) {
-		return "{\"fullName\":\"%s\",\"email\":\"%s-%s@example.com\",\"role\":\"%s\",\"shopId\":%s}"
-				.formatted(name, name.replaceAll("[^A-Za-z]", "").toLowerCase(), tag, role, quote(shopId));
+	/** Separate several roles with commas. */
+	private String user(String name, String roles, String shopId) {
+		return "{\"fullName\":\"%s\",\"email\":\"%s-%s@example.com\",\"roles\":[\"%s\"],\"shopId\":%s}"
+				.formatted(name, name.replaceAll("[^A-Za-z]", "").toLowerCase(), tag, roles.replace(",", "\",\""), quote(shopId));
 	}
 
 	private String shop(String name, String ownerId, String parentShopId) {

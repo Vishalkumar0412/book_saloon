@@ -3,42 +3,42 @@ import { type Change, useChange } from '../admin/queries'
 import { ErrorAlert } from './ErrorAlert'
 import { Modal } from './Modal'
 
-interface ConfirmButtonProps {
+interface Action {
   label: string
   /** Asked before doing it, e.g. "Delete this shop?". */
   question: string
   detail: string
   change: Change
-  className?: string
 }
 
 /** A button for an action that should not happen by accident. */
-export function ConfirmButton({ label, question, detail, change, className = 'btn btn-sm' }: ConfirmButtonProps) {
-  const [asking, setAsking] = useState(false)
+export function ConfirmButton({ className = 'btn btn-sm', ...action }: Action & { className?: string }) {
+  // A copy, because the action can turn into its opposite (suspend, activate) while the dialog is still open
+  const [asking, setAsking] = useState<Action | null>(null)
   const mutation = useChange()
   return (
     <>
-      <button type="button" className={className} onClick={() => setAsking(true)}>
-        {label}
+      <button type="button" className={className} onClick={() => setAsking(action)}>
+        {action.label}
       </button>
       {asking && (
         <Modal
-          title={question}
+          title={asking.question}
           onClose={() => {
-            setAsking(false)
+            setAsking(null)
             mutation.reset()
           }}
         >
-          <p>{detail}</p>
+          <p>{asking.detail}</p>
           <ErrorAlert error={mutation.error} />
           <button
             type="button"
             className="btn btn-error"
             disabled={mutation.isPending}
-            onClick={() => mutation.mutate(change, { onSuccess: () => setAsking(false) })}
+            onClick={() => mutation.mutate(asking.change, { onSuccess: () => setAsking(null) })}
           >
             {mutation.isPending && <span className="loading loading-spinner loading-sm" />}
-            {label}
+            {asking.label}
           </button>
         </Modal>
       )}

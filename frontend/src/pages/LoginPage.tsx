@@ -7,6 +7,7 @@ import { ErrorAlert } from '../components/ErrorAlert'
 import { Field } from '../components/Field'
 import { SubmitButton } from '../components/SubmitButton'
 import { env } from '../lib/env'
+import { useTheme } from '../lib/theme'
 import { useZodForm } from '../lib/form'
 
 export function LoginPage() {
@@ -94,12 +95,15 @@ function OtpForm({ mobileNumber, onChangeNumber }: { mobileNumber: string; onCha
 function GoogleButton({ clientId }: { clientId: string }) {
   const login = useGoogleLogin()
   const [failed, setFailed] = useState(false)
+  const { isDark } = useTheme()
   return (
     <GoogleOAuthProvider clientId={clientId}>
       <div className="divider my-0">or</div>
       <ErrorAlert error={failed ? new Error('Google login failed. Please try again.') : login.error} />
-      <div className="flex justify-center">
+      {/* Google's frame gets a white background if its color scheme differs from the page */}
+      <div className="flex justify-center scheme-light">
         <GoogleLogin
+          theme={isDark ? 'filled_black' : 'outline'}
           onSuccess={({ credential }) => {
             setFailed(!credential)
             if (credential) login.mutate({ idToken: credential })

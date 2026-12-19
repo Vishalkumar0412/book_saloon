@@ -70,7 +70,7 @@ class AuthControllerTests {
 		login();
 
 		User user = currentUser();
-		assertThat(user.getRole().getName()).isEqualTo(RoleName.CUSTOMER);
+		assertThat(user.getRoles()).containsExactly(RoleName.CUSTOMER);
 		assertThat(user.isEmailVerified()).isTrue();
 		assertThat(em.createQuery("from AuditLog where entityId = :id and action = :action", AuditLog.class)
 				.setParameter("id", user.getId()).setParameter("action", AuditAction.LOGIN).getResultList())
@@ -83,13 +83,13 @@ class AuthControllerTests {
 		User staff = new User();
 		staff.setFullName("Staff");
 		staff.setEmail(email.toUpperCase());
-		staff.setRole(roles.findByName(RoleName.STAFF).orElseThrow());
+		staff.addRole(roles.findByName(RoleName.STAFF).orElseThrow());
 		users.saveAndFlush(staff);
 
 		login();
 
 		assertThat(currentUser().getId()).isEqualTo(staff.getId());
-		assertThat(currentUser().getRole().getName()).isEqualTo(RoleName.STAFF);
+		assertThat(currentUser().getRoles()).containsExactly(RoleName.STAFF);
 	}
 
 	@Test
@@ -152,7 +152,7 @@ class AuthControllerTests {
 		loginWithOtp();
 
 		assertThat(userByMobile().getId()).isEqualTo(id);
-		assertThat(userByMobile().getRole().getName()).isEqualTo(RoleName.CUSTOMER);
+		assertThat(userByMobile().getRoles()).containsExactly(RoleName.CUSTOMER);
 	}
 
 	@Test
@@ -162,7 +162,7 @@ class AuthControllerTests {
 		User staff = new User();
 		staff.setFullName("Staff");
 		staff.setMobileNumber(mobile);
-		staff.setRole(roles.findByName(RoleName.STAFF).orElseThrow());
+		staff.addRole(roles.findByName(RoleName.STAFF).orElseThrow());
 		users.saveAndFlush(staff);
 
 		loginWithOtp();
@@ -236,13 +236,14 @@ class AuthControllerTests {
 		userWithPassword(RoleName.CUSTOMER, "customer-" + email);
 
 		Map<String, String> tokens = tokens(adminLogin(email, "Secret@1").andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.user.role").value("ADMIN")));
+				.andExpect(jsonPath("$.data.user.roles[0]").value("ADMIN")));
 		expectLoggedIn(tokens.get("accessToken"), true);
 
 		adminLogin(email, "wrong").andExpect(status().isUnauthorized());
 		adminLogin("nobody-" + email, "Secret@1").andExpect(status().isUnauthorized());
 		adminLogin("customer-" + email, "Secret@1").andExpect(status().isUnauthorized());
-		assertThat(em.createQuery("from AuditLog where entityId = :id and action = :action", AuditLog.class)
+		assertThat(em.createQuery("from AuditLog where entityId = :id and action = :action and entityType = 'User'",
+				AuditLog.class)
 				.setParameter("id", admin.getId()).setParameter("action", AuditAction.CREATED).getSingleResult()
 				.getChanges()).doesNotContainKey("passwordHash");
 	}
@@ -255,7 +256,7 @@ class AuthControllerTests {
 
 		loginWithOtp();
 		assertThat(userByMobile().getId()).isNotEqualTo(admin.getId());
-		assertThat(userByMobile().getRole().getName()).isEqualTo(RoleName.CUSTOMER);
+		assertThat(userByMobile().getRoles()).containsExactly(RoleName.CUSTOMER);
 		requestLogin(true).andExpect(status().isConflict());
 	}
 
@@ -263,7 +264,7 @@ class AuthControllerTests {
 		User user = new User();
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode("Secret@1"));
-		user.setRole(roles.findByName(role).orElseThrow());
+		user.addRole(roles.findByName(role).orElseThrow());
 		return users.saveAndFlush(user);
 	}
 

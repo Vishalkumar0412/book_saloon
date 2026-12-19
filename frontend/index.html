@@ -5,6 +5,18 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BookSaloon</title>
+    <script>
+      // Sets the saved theme before the first paint. After that, src/lib/theme.ts does it.
+      {
+        let saved = {}
+        try {
+          saved = JSON.parse(localStorage.getItem('booksaloon.theme')) ?? {}
+        } catch {}
+        const { mode, light = 'salon', dark = 'salon-night' } = saved
+        const isDark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = isDark ? dark : light
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

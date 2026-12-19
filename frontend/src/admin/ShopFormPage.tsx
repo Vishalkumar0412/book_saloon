@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Card } from '../components/Card'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { Field, SelectField, TextAreaField } from '../components/Field'
@@ -13,7 +13,7 @@ import { type Shop, SHOP_CATEGORIES, SHOP_TYPES, shopFormSchema, shopSchema, toS
 export function NewShopPage() {
   return (
     <>
-      <PageHeader title="Add shop" />
+      <PageHeader title="Add shop" back={{ to: '/shops', label: 'Shops' }} />
       <ShopForm />
     </>
   )
@@ -23,7 +23,7 @@ export function EditShopPage() {
   const { id = '' } = useParams()
   return (
     <>
-      <PageHeader title="Edit shop" />
+      <PageHeader title="Edit shop" back={{ to: `/shops/${id}`, label: 'Shop' }} />
       <QueryView query={useShop(id)}>{(shop) => <ShopForm shop={shop} />}</QueryView>
     </>
   )
@@ -34,7 +34,12 @@ function ShopForm({ shop }: { shop?: Shop }) {
   const save = useChange()
   const { formProps, errorFor } = useZodForm(shopFormSchema, save.error, (form) =>
     save.mutate(
-      { method: shop ? 'PUT' : 'POST', path: shop ? `/shops/${shop.id}` : '/shops', body: toShopRequest(form) },
+      {
+        method: shop ? 'PUT' : 'POST',
+        path: shop ? `/shops/${shop.id}` : '/shops',
+        body: toShopRequest(form),
+        done: shop ? 'Shop saved' : 'Shop added. Approve it to make it active',
+      },
       { onSuccess: (saved) => navigate(`/shops/${shopSchema.parse(saved).id}`) },
     ),
   )
@@ -99,9 +104,15 @@ function ShopForm({ shop }: { shop?: Shop }) {
           <Field label="Country" {...field('address.country')} defaultValue={shop?.address.country ?? 'India'} />
         </div>
       </Card>
-      <ErrorAlert error={save.error} />
-      <div className="max-w-xs">
-        <SubmitButton pending={save.isPending}>{shop ? 'Save changes' : 'Add shop'}</SubmitButton>
+      {/* Stays in view, because the form is longer than most screens */}
+      <div className="sticky bottom-0 z-5 -mx-4 grid gap-3 border-t border-base-300 bg-base-200 px-4 py-3 sm:mx-0 sm:px-0">
+        <ErrorAlert error={save.error} />
+        <div className="grid grid-cols-[1fr_auto] gap-2 sm:max-w-sm">
+          <SubmitButton pending={save.isPending}>{shop ? 'Save changes' : 'Add shop'}</SubmitButton>
+          <Link to={shop ? `/shops/${shop.id}` : '/shops'} className="btn btn-ghost">
+            Cancel
+          </Link>
+        </div>
       </div>
     </form>
   )

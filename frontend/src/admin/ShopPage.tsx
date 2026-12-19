@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Card } from '../components/Card'
+import { ChangeButton } from '../components/ChangeButton'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { PageHeader } from '../components/PageHeader'
 import { QueryView } from '../components/QueryView'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatDateTime, humanize } from '../lib/format'
-import { useChange, useShop } from './queries'
+import { changeStatus, useChange, useShop } from './queries'
 import type { Reference, Shop } from './schemas'
 import { ShopImages } from './ShopImages'
 import { ShopServices } from './ShopServices'
@@ -28,7 +29,7 @@ function ShopDetails({ shop }: { shop: Shop }) {
   const readOnly = shop.status === 'DELETED'
   return (
     <div className="grid gap-6">
-      <PageHeader title={shop.name}>
+      <PageHeader title={shop.name} back={{ to: '/shops', label: 'Shops' }}>
         <Link to={`/audit-logs?entityId=${shop.id}`} className="btn">
           History
         </Link>
@@ -41,8 +42,8 @@ function ShopDetails({ shop }: { shop: Shop }) {
               label="Delete"
               question={`Delete ${shop.name}?`}
               detail="Its staff will no longer belong to a shop. This cannot be undone here."
-              change={{ method: 'DELETE', path: `/shops/${shop.id}` }}
-              className="btn btn-outline btn-error"
+              change={{ method: 'DELETE', path: `/shops/${shop.id}`, done: 'Shop deleted' }}
+              className="btn text-danger"
             />
           </>
         )}
@@ -95,22 +96,25 @@ function ShopDetails({ shop }: { shop: Shop }) {
 }
 
 function StatusCard({ shop }: { shop: Shop }) {
-  const change = useChange()
-  const setStatus = (status: string) =>
-    change.mutate({ method: 'PATCH', path: `/shops/${shop.id}/status`, body: { status } })
+  const toggleOpen = useChange()
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={shop.status} />
         {shop.status === 'ACTIVE' && (
-          <label className="label">
+          <label className="label text-base-content">
             <input
               type="checkbox"
               className="toggle toggle-success"
               checked={shop.isOpen}
-              disabled={change.isPending}
+              disabled={toggleOpen.isPending}
               onChange={() =>
-                change.mutate({ method: 'PATCH', path: `/shops/${shop.id}/open`, body: { isOpen: !shop.isOpen } })
+                toggleOpen.mutate({
+                  method: 'PATCH',
+                  path: `/shops/${shop.id}/open`,
+                  body: { isOpen: !shop.isOpen },
+                  done: shop.isOpen ? 'Shop closed' : 'Shop opened',
+                })
               }
             />
             {shop.isOpen ? 'Open now' : 'Closed now'}
@@ -118,28 +122,28 @@ function StatusCard({ shop }: { shop: Shop }) {
         )}
         <div className="ml-auto flex gap-2">
           {(shop.status === 'PENDING' || shop.status === 'INACTIVE') && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={change.isPending}
-              onClick={() => setStatus('ACTIVE')}
+            <ChangeButton
+              change={changeStatus(shop.id, 'ACTIVE', shop.status === 'PENDING' ? 'Shop approved' : 'Shop activated')}
+              className="btn btn-primary"
             >
               {shop.status === 'PENDING' ? 'Approve' : 'Activate'}
-            </button>
+            </ChangeButton>
           )}
           {(shop.status === 'PENDING' || shop.status === 'ACTIVE') && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={change.isPending}
-              onClick={() => setStatus('INACTIVE')}
+            <ChangeButton
+              change={changeStatus(
+                shop.id,
+                'INACTIVE',
+                shop.status === 'PENDING' ? 'Shop rejected' : 'Shop deactivated',
+              )}
+              className="btn"
             >
               {shop.status === 'PENDING' ? 'Reject' : 'Deactivate'}
-            </button>
+            </ChangeButton>
           )}
         </div>
       </div>
-      <ErrorAlert error={change.error} />
+      <ErrorAlert error={toggleOpen.error} />
     </Card>
   )
 }
@@ -147,7 +151,7 @@ function StatusCard({ shop }: { shop: Shop }) {
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="opacity-70">{label}</dt>
+      <dt className="opacity-85">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </>
   )

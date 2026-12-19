@@ -3,12 +3,12 @@ package net.booksaloon.onboarding_service.service;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import net.booksaloon.onboarding_service.dto.requestDto.AddressRequest;
-import net.booksaloon.onboarding_service.dto.requestDto.ShopImageRequest;
 import net.booksaloon.onboarding_service.dto.requestDto.ShopRequest;
 import net.booksaloon.onboarding_service.dto.requestDto.ShopServiceRequest;
 import net.booksaloon.onboarding_service.dto.requestDto.ShopTimingRequest;
 import net.booksaloon.onboarding_service.dto.responseDto.PageResponse;
 import net.booksaloon.onboarding_service.dto.responseDto.ShopDetailResponse;
+import net.booksaloon.onboarding_service.dto.responseDto.ShopImageResponse;
 import net.booksaloon.onboarding_service.dto.responseDto.ShopSummaryResponse;
 import net.booksaloon.onboarding_service.entity.Address;
 import net.booksaloon.onboarding_service.entity.Shop;
@@ -22,6 +22,7 @@ import net.booksaloon.onboarding_service.enums.ShopCategory;
 import net.booksaloon.onboarding_service.enums.ShopStatus;
 import net.booksaloon.onboarding_service.enums.UserStatus;
 import net.booksaloon.onboarding_service.exception.ApiException;
+import net.booksaloon.onboarding_service.repository.ShopImageRepository;
 import net.booksaloon.onboarding_service.repository.ShopRepository;
 import net.booksaloon.onboarding_service.repository.UserRepository;
 import net.booksaloon.onboarding_service.util.SearchUtil;
@@ -32,8 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +44,7 @@ public class AdminShopService {
 
 	private final ShopRepository shopRepository;
 	private final UserRepository userRepository;
+	private final ShopImageRepository shopImageRepository;
 
 	/** Deleted shops are listed only when asked for with status = DELETED. */
 	@Transactional(readOnly = true)
@@ -162,14 +166,28 @@ public class AdminShopService {
 		findService(shopId, serviceId).markDeleted();
 	}
 
+	/** Puts the image last. Only for owners: admins must not add images. */
 	@Transactional
-	public void addImage(UUID shopId, ShopImageRequest request) {
+	public ShopImageResponse addImage(UUID shopId, String imageUrl) {
 		Shop shop = find(shopId);
+		int lastOrder = shop.getImages().stream().filter(image -> image.getStatus() != RecordStatus.DELETED)
+				.mapToInt(ShopImage::getDisplayOrder).max().orElse(-1);
 		ShopImage image = new ShopImage();
 		image.setShop(shop);
-		image.setImageUrl(request.getImageUrl());
-		image.setDisplayOrder(request.getDisplayOrder());
-		shop.getImages().add(image);
+		image.setImageUrl(imageUrl);
+		image.setDisplayOrder(lastOrder + 1);
+		return ShopImageResponse.from(shopImageRepository.save(image));
+	}
+
+	@Transactional
+	public void reorderImages(UUID shopId, List<UUID> imageIds) {
+		List<ShopImage> images = find(shopId).getImages().stream()
+				.filter(image -> image.getStatus() != RecordStatus.DELETED).toList();
+		if (images.size() != imageIds.size()
+				|| !images.stream().map(ShopImage::getId).collect(Collectors.toSet()).equals(new HashSet<>(imageIds))) {
+			throw new ApiException(HttpStatus.CONFLICT, "The images have changed. Reload the page and try again");
+		}
+		images.forEach(image -> image.setDisplayOrder(imageIds.indexOf(image.getId())));
 	}
 
 	@Transactional
@@ -192,9 +210,12 @@ public class AdminShopService {
 
 	private void apply(Shop shop, ShopRequest request) {
 		// Look everything up before changing the shop: a query would save a half-changed one.
-		User owner = userRepository.findWithRoleById(request.getOwnerId())
+		if (request.getOwnerId() == null) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "Choose an owner");
+		}
+		User owner = userRepository.findWithRolesById(request.getOwnerId())
 				.filter(user -> user.getStatus() != UserStatus.DELETED
-						&& user.getRole().getName() == RoleName.SHOP_OWNER)
+						&& user.hasRole(RoleName.SHOP_OWNER))
 				.orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "The owner must be a shop owner user"));
 		Shop parentShop = request.getParentShopId() == null ? null : findParentShop(shop, request.getParentShopId());
 

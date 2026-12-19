@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import net.booksaloon.onboarding_service.entity.AuditLog;
 import net.booksaloon.onboarding_service.entity.OtpCode;
 import net.booksaloon.onboarding_service.entity.RefreshToken;
+import net.booksaloon.onboarding_service.entity.Role;
+import net.booksaloon.onboarding_service.entity.UserRole;
 import net.booksaloon.onboarding_service.enums.AuditAction;
 import org.hibernate.StatelessSession;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
@@ -96,7 +98,9 @@ public class AuditLogListener implements PostInsertEventListener, PostUpdateEven
 
 	private static void save(SharedSessionContractImplementor session, AuditAction action, Object entity, Object id,
 			Map<String, Object> changes) {
-		AuditLog log = new AuditLog(currentActor(), action, entity.getClass().getSimpleName(), (UUID) id, changes);
+		// Role changes are logged under the user's id, so that they show up in the user's history.
+		Object entityId = entity instanceof UserRole userRole ? userRole.getUser().getId() : id;
+		AuditLog log = new AuditLog(currentActor(), action, entity.getClass().getSimpleName(), (UUID) entityId, changes);
 		// The current session is busy flushing, so write through a separate one on the same connection.
 		session.doWork(connection -> {
 			try (StatelessSession auditSession = session.getFactory().withStatelessOptions()
@@ -112,7 +116,7 @@ public class AuditLogListener implements PostInsertEventListener, PostUpdateEven
 		return authentication == null ? "SYSTEM" : authentication.getName();
 	}
 
-	/** Field names with values simple enough to store as JSON; related entities become their id. */
+	/** Field names with values simple enough to store as JSON; roles become their name, other entities their id. */
 	private Map<String, Object> readableState(EntityPersister persister, Object[] state) {
 		Map<String, Object> result = new LinkedHashMap<>();
 		String[] names = persister.getPropertyNames();
@@ -122,7 +126,10 @@ public class AuditLogListener implements PostInsertEventListener, PostUpdateEven
 				continue;
 			}
 			Object value = state[i];
-			if (value != null && type.isEntityType()) {
+			if (value instanceof Role role) {
+				value = role.getName();
+			}
+			else if (value != null && type.isEntityType()) {
 				value = entityManagerFactory.getPersistenceUnitUtil().getIdentifier(value);
 			}
 			result.put(names[i], readable(value));

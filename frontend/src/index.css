@@ -1,10 +1,139 @@
 @import 'tailwindcss';
-@plugin 'daisyui';
+@import '@fontsource-variable/figtree/index.css';
+@import '@fontsource-variable/gabarito/index.css';
 
-/* daisyUI's light theme with a darker red, because its default is too pale to read as text */
+/* The names listed in src/lib/theme.ts */
+@plugin 'daisyui' {
+  themes: all;
+}
+
 @plugin 'daisyui/theme' {
-  name: 'light';
-  default: true;
-  --color-error: oklch(52% 0.2 25);
-  --color-error-content: oklch(98% 0.01 25);
+  name: 'salon';
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97% 0.007 350);
+  --color-base-300: oklch(91% 0.014 350);
+  --color-base-content: oklch(25% 0.04 330);
+  --color-primary: oklch(53% 0.21 358);
+  --color-primary-content: oklch(99% 0.01 358);
+  --color-secondary: oklch(74% 0.16 55);
+  --color-secondary-content: oklch(25% 0.05 55);
+  --color-accent: oklch(55% 0.09 200);
+  --color-accent-content: oklch(99% 0.01 200);
+  --color-neutral: oklch(26% 0.06 330);
+  --color-neutral-content: oklch(95% 0.012 340);
+  --color-info: oklch(62% 0.13 240);
+  --color-info-content: oklch(99% 0.01 240);
+  --color-success: oklch(66% 0.15 155);
+  --color-success-content: oklch(20% 0.05 155);
+  --color-warning: oklch(78% 0.15 75);
+  --color-warning-content: oklch(25% 0.06 75);
+  --color-error: oklch(56% 0.21 29);
+  --color-error-content: oklch(99% 0.01 29);
+  --radius-selector: 1rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'salon-night';
+  color-scheme: dark;
+  --color-base-100: oklch(24% 0.028 330);
+  --color-base-200: oklch(19% 0.024 330);
+  --color-base-300: oklch(34% 0.034 330);
+  --color-base-content: oklch(93% 0.012 340);
+  --color-primary: oklch(70% 0.18 358);
+  --color-primary-content: oklch(19% 0.05 358);
+  --color-secondary: oklch(78% 0.14 55);
+  --color-secondary-content: oklch(22% 0.05 55);
+  --color-accent: oklch(75% 0.09 200);
+  --color-accent-content: oklch(20% 0.04 200);
+  --color-neutral: oklch(15% 0.025 330);
+  --color-neutral-content: oklch(93% 0.012 340);
+  --color-info: oklch(74% 0.11 240);
+  --color-info-content: oklch(20% 0.04 240);
+  --color-success: oklch(76% 0.15 155);
+  --color-success-content: oklch(20% 0.05 155);
+  --color-warning: oklch(82% 0.14 80);
+  --color-warning-content: oklch(22% 0.05 80);
+  --color-error: oklch(68% 0.19 27);
+  --color-error-content: oklch(18% 0.05 27);
+  --radius-selector: 1rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme inline {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Gabarito Variable', ui-sans-serif, system-ui, sans-serif;
+  /* For text: the plain error color is too pale to read in several themes */
+  --color-danger: color-mix(in oklab, var(--color-error) 38%, var(--color-base-content));
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+}
+
+/* daisyUI's table headings are too pale in many themes */
+@layer utilities {
+  .table :where(thead) {
+    color: color-mix(in oklab, var(--color-base-content) 88%, transparent);
+  }
+}
+
+/* A turning barber pole in the colors of the theme. Its font size sets the width of the stripes. */
+@layer components {
+  .pole {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+  }
+  .pole::before,
+  .pole::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .pole::before {
+    /* One turn: four 1em stripes, measured down the 45° slope */
+    --turn: 5.657em;
+    top: calc(-1 * var(--turn));
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--color-primary) 0 1em,
+      #fff 1em 2em,
+      var(--color-secondary) 2em 3em,
+      #fff 3em 4em
+    );
+    animation: pole-turn 5s linear infinite;
+  }
+  .pole::after {
+    background: linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.4),
+      transparent 28%,
+      rgb(255 255 255 / 0.4) 40%,
+      transparent 54%,
+      rgb(0 0 0 / 0.45)
+    );
+  }
+  @keyframes pole-turn {
+    to {
+      transform: translateY(var(--turn));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pole::before {
+      animation: none;
+    }
+  }
 }

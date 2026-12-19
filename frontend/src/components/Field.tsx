@@ -59,6 +59,45 @@ export function SelectField({ label, error, options, placeholder, ...select }: S
   )
 }
 
+interface CheckboxesProps extends FieldProps {
+  name: string
+  options: readonly string[]
+  defaultValue: readonly string[]
+  onToggle?: (option: string, checked: boolean) => void
+}
+
+/** Choose any number of options. The form's schema needs a list for this field. */
+export function CheckboxesField({ label, error, name, options, defaultValue, onToggle }: CheckboxesProps) {
+  const id = useId()
+  return (
+    <fieldset className="fieldset">
+      <legend className="fieldset-legend">{label}</legend>
+      <div className="flex flex-wrap gap-x-6 gap-y-3 py-1">
+        {options.map((option) => (
+          <label key={option} className="flex cursor-pointer items-center gap-2 text-base">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-primary"
+              name={name}
+              value={option}
+              defaultChecked={defaultValue.includes(option)}
+              onChange={(event) => onToggle?.(option, event.currentTarget.checked)}
+              aria-invalid={!!error}
+              aria-describedby={error && `${id}-error`}
+            />
+            {humanize(option)}
+          </label>
+        ))}
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="text-danger">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
 export function FieldFrame({ id, label, error, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="fieldset">
@@ -67,7 +106,7 @@ export function FieldFrame({ id, label, error, children }: FieldProps & { id: st
       </label>
       {children}
       {error && (
-        <p id={`${id}-error`} className="text-error">
+        <p id={`${id}-error`} className="text-danger">
           {error}
         </p>
       )}

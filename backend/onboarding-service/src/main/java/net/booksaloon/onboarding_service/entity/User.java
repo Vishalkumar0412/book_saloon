@@ -1,5 +1,6 @@
 package net.booksaloon.onboarding_service.entity;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -11,15 +12,22 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import net.booksaloon.onboarding_service.enums.RecordStatus;
+import net.booksaloon.onboarding_service.enums.RoleName;
 import net.booksaloon.onboarding_service.enums.UserStatus;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Getter
@@ -40,9 +48,9 @@ public class User {
 	@Column(length = 150)
 	private String fullName;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "role_id", nullable = false)
-	private Role role;
+	/** Also holds removed roles. Use getRoles, hasRole, addRole and removeRole. */
+	@OneToMany(mappedBy = "user", cascade = { CascadeType.PERSIST, CascadeType.MERGE })
+	private List<UserRole> userRoles = new ArrayList<>();
 
 	/** The shop this user works at as staff. Null for everyone else, including owners (see Shop.owner). */
 	@ManyToOne(fetch = FetchType.LAZY)
@@ -77,6 +85,34 @@ public class User {
 	private Instant updatedAt;
 
 	private Instant deletedAt;
+
+	public Set<RoleName> getRoles() {
+		Set<RoleName> roles = EnumSet.noneOf(RoleName.class);
+		for (UserRole userRole : userRoles) {
+			if (userRole.getStatus() != RecordStatus.DELETED) {
+				roles.add(userRole.getRole().getName());
+			}
+		}
+		return roles;
+	}
+
+	public boolean hasRole(RoleName name) {
+		return getRoles().contains(name);
+	}
+
+	public void addRole(Role role) {
+		if (!hasRole(role.getName())) {
+			UserRole userRole = new UserRole();
+			userRole.setUser(this);
+			userRole.setRole(role);
+			userRoles.add(userRole);
+		}
+	}
+
+	public void removeRole(RoleName name) {
+		userRoles.stream().filter(userRole -> userRole.getStatus() != RecordStatus.DELETED
+				&& userRole.getRole().getName() == name).forEach(UserRole::markDeleted);
+	}
 
 	/** Use this instead of removing the row. */
 	public void markDeleted() {

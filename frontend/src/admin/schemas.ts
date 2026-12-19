@@ -9,7 +9,15 @@ export const SHOP_CATEGORIES = ['SALON', 'BARBER_SHOP', 'BEAUTY_PARLOUR', 'SPA',
 export const SHOP_TYPES = ['MEN', 'WOMEN', 'UNISEX'] as const
 export const SERVICE_STATUSES = ['ACTIVE', 'INACTIVE'] as const
 export const AUDIT_ACTIONS = ['CREATED', 'UPDATED', 'DELETED', 'LOGIN'] as const
-export const AUDIT_TYPES = ['User', 'Shop', 'Address', 'ShopTiming', 'ShopServiceEntity', 'ShopImage'] as const
+export const AUDIT_TYPES = [
+  'User',
+  'UserRole',
+  'Shop',
+  'Address',
+  'ShopTiming',
+  'ShopServiceEntity',
+  'ShopImage',
+] as const
 export const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const
 
 // ---- Backend responses ----
@@ -27,7 +35,7 @@ export const userSchema = z.object({
   isEmailVerified: z.boolean(),
   mobileNumber: z.string().nullable(),
   isMobileVerified: z.boolean(),
-  role: z.enum(ROLES),
+  roles: z.array(z.enum(ROLES)),
   status: z.enum(USER_STATUSES),
   shop: referenceSchema.nullable(),
   createdAt: z.string(),
@@ -133,15 +141,15 @@ export const userFormSchema = z
         .regex(/^\+[1-9]\d{9,14}$/, 'Include the country code, e.g. +919876543210')
         .nullable(),
     ),
-    role: z.enum(EDITABLE_ROLES, 'Choose a role'),
-    // Missing unless the role is STAFF
+    roles: z.array(z.enum(EDITABLE_ROLES)).min(1, 'Choose at least one role'),
+    // Missing unless STAFF is ticked
     shopId: z.string().optional(),
   })
   .refine((user) => user.email || user.mobileNumber, {
     path: ['email'],
     message: 'Enter an email or a mobile number, so the user can log in',
   })
-  .refine((user) => user.role !== 'STAFF' || user.shopId, { path: ['shopId'], message: 'Choose a shop' })
+  .refine((user) => !user.roles.includes('STAFF') || user.shopId, { path: ['shopId'], message: 'Choose a shop' })
 
 // Address field names match the backend's error keys, e.g. "address.city"
 export const shopFormSchema = z.object({
@@ -201,12 +209,4 @@ export const serviceFormSchema = z.object({
     .transform(Number)
     .pipe(z.number().min(1, 'Enter at least 1 minute').max(1440, 'Enter at most 1440 minutes')),
   status: z.enum(SERVICE_STATUSES),
-})
-
-export const imageFormSchema = z.object({
-  imageUrl: z
-    .string()
-    .trim()
-    .max(1000)
-    .regex(/^https?:\/\/\S+$/, 'Enter a link starting with http:// or https://'),
 })

@@ -27,7 +27,7 @@ public class AuthController {
 
 	@PostMapping(ApiUrls.GOOGLE_LOGIN)
 	public ApiResponse<LoginResponse> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
-		return ApiResponse.success("Logged in", authService.loginWithGoogle(request.getIdToken()));
+		return ApiResponse.success("Logged in", authService.loginWithGoogle(request.getIdToken(), request.getRole()));
 	}
 
 	@PostMapping(ApiUrls.ADMIN_LOGIN)
@@ -44,7 +44,7 @@ public class AuthController {
 	@PostMapping(ApiUrls.VERIFY_OTP)
 	public ApiResponse<LoginResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
 		return ApiResponse.success("Logged in",
-				authService.loginWithOtp(request.getMobileNumber(), request.getOtp()));
+				authService.loginWithOtp(request.getMobileNumber(), request.getOtp(), request.getRole()));
 	}
 
 	@PostMapping(ApiUrls.REFRESH_TOKEN)

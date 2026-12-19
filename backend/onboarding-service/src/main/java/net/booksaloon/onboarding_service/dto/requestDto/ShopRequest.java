@@ -38,7 +38,7 @@ public class ShopRequest {
 	@NotNull
 	private ShopType shopType;
 
-	@NotNull
+	/** Admins must choose an owner. A shop owner's own shops are always theirs, so this is ignored. */
 	private UUID ownerId;
 
 	/** Set only when this shop is a branch. */

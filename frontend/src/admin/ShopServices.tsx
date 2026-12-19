@@ -46,7 +46,7 @@ export function ShopServices({ shop, readOnly }: { shop: Shop; readOnly: boolean
                 <tr key={service.id}>
                   <td>
                     <div className="font-medium">{service.name}</div>
-                    {service.description && <div className="text-xs opacity-70">{service.description}</div>}
+                    {service.description && <div className="text-xs opacity-85">{service.description}</div>}
                   </td>
                   <td>{formatPrice(service.price)}</td>
                   <td className="whitespace-nowrap">{service.durationMinutes} min</td>
@@ -63,8 +63,8 @@ export function ShopServices({ shop, readOnly }: { shop: Shop; readOnly: boolean
                           label="Delete"
                           question={`Delete ${service.name}?`}
                           detail="The shop will no longer offer this service."
-                          change={{ method: 'DELETE', path: `${path}/${service.id}` }}
-                          className="btn btn-ghost btn-sm text-error"
+                          change={{ method: 'DELETE', path: `${path}/${service.id}`, done: 'Service deleted' }}
+                          className="btn btn-ghost btn-sm text-danger"
                         />
                       </div>
                     )}
@@ -86,7 +86,12 @@ function ServiceForm({ path, service, onClose }: { path: string; service?: ShopS
   const save = useChange()
   const { formProps, errorFor } = useZodForm(serviceFormSchema, save.error, (body) =>
     save.mutate(
-      { method: service ? 'PUT' : 'POST', path: service ? `${path}/${service.id}` : path, body },
+      {
+        method: service ? 'PUT' : 'POST',
+        path: service ? `${path}/${service.id}` : path,
+        body,
+        done: service ? 'Service saved' : 'Service added',
+      },
       { onSuccess: onClose },
     ),
   )

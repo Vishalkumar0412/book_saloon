@@ -29,7 +29,7 @@ export function ShopTimings({ shop, readOnly }: { shop: Shop; readOnly: boolean 
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           {shop.timings.map((timing) => (
             <div key={timing.dayOfWeek} className="contents">
-              <dt className="opacity-70">{humanize(timing.dayOfWeek)}</dt>
+              <dt className="opacity-85">{humanize(timing.dayOfWeek)}</dt>
               <dd className="tabular-nums">
                 {timing.isClosed || !timing.opensAt || !timing.closesAt
                   ? 'Closed'
@@ -67,7 +67,10 @@ function TimingsForm({ shop, onClose }: { shop: Shop; onClose: () => void }) {
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault()
-          save.mutate({ method: 'PUT', path: `/shops/${shop.id}/timings`, body: { timings } }, { onSuccess: onClose })
+          save.mutate(
+            { method: 'PUT', path: `/shops/${shop.id}/timings`, body: { timings }, done: 'Timings saved' },
+            { onSuccess: onClose },
+          )
         }}
       >
         {timings.map((timing) => {

@@ -34,6 +34,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(ApiUrls.publicUrls()).permitAll()
 						.requestMatchers(ApiUrls.ADMIN_ALL).hasRole(RoleName.ADMIN.name())
+						.requestMatchers(ApiUrls.OWNER_ALL).hasRole(RoleName.SHOP_OWNER.name())
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(userJwtConverter))

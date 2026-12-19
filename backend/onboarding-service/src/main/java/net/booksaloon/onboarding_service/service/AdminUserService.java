@@ -1,12 +1,17 @@
 package net.booksaloon.onboarding_service.service;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import net.booksaloon.onboarding_service.dto.requestDto.UserRequest;
 import net.booksaloon.onboarding_service.dto.responseDto.AdminUserResponse;
 import net.booksaloon.onboarding_service.dto.responseDto.PageResponse;
+import net.booksaloon.onboarding_service.entity.Role;
 import net.booksaloon.onboarding_service.entity.Shop;
 import net.booksaloon.onboarding_service.entity.User;
+import net.booksaloon.onboarding_service.entity.UserRole;
+import net.booksaloon.onboarding_service.enums.RecordStatus;
 import net.booksaloon.onboarding_service.enums.RoleName;
 import net.booksaloon.onboarding_service.enums.ShopStatus;
 import net.booksaloon.onboarding_service.enums.UserStatus;
@@ -24,6 +29,7 @@ import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -46,7 +52,11 @@ public class AdminUserService {
 			where.add(status == null ? cb.notEqual(root.get("status"), UserStatus.DELETED)
 					: cb.equal(root.get("status"), status));
 			if (role != null) {
-				where.add(cb.equal(root.get("role").get("name"), role));
+				Subquery<Integer> hasRole = query.subquery(Integer.class);
+				Root<UserRole> userRole = hasRole.from(UserRole.class);
+				where.add(cb.exists(hasRole.select(cb.literal(1)).where(cb.equal(userRole.get("user"), root),
+						cb.equal(userRole.get("role").get("name"), role),
+						cb.notEqual(userRole.get("status"), RecordStatus.DELETED))));
 			}
 			if (StringUtils.hasText(search)) {
 				where.add(SearchUtil.anyContains(cb, search,
@@ -66,7 +76,7 @@ public class AdminUserService {
 	@Transactional
 	public AdminUserResponse update(UUID id, UserRequest request) {
 		User user = findEditable(id);
-		if (request.getRole() != RoleName.SHOP_OWNER) {
+		if (!request.getRoles().contains(RoleName.SHOP_OWNER)) {
 			checkOwnsNoShop(user);
 		}
 		apply(user, request);
@@ -89,10 +99,10 @@ public class AdminUserService {
 	}
 
 	private User findEditable(UUID id) {
-		User user = userRepository.findWithRoleById(id)
+		User user = userRepository.findWithRolesById(id)
 				.filter(found -> found.getStatus() != UserStatus.DELETED)
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
-		if (user.getRole().getName() == RoleName.ADMIN) {
+		if (user.hasRole(RoleName.ADMIN)) {
 			throw new ApiException(HttpStatus.FORBIDDEN, "Admin accounts cannot be changed here");
 		}
 		return user;
@@ -106,7 +116,8 @@ public class AdminUserService {
 	}
 
 	private void apply(User user, UserRequest request) {
-		if (request.getRole() == RoleName.ADMIN) {
+		Set<RoleName> roles = request.getRoles();
+		if (roles.contains(RoleName.ADMIN)) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "Admins cannot be created here");
 		}
 		String email = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim() : null;
@@ -116,12 +127,14 @@ public class AdminUserService {
 		}
 		// Look everything up before changing the user: a query would save a half-changed one.
 		checkNotTaken(user, email, mobileNumber);
-		Shop shop = request.getRole() == RoleName.STAFF ? findShop(request.getShopId()) : null;
+		Shop shop = roles.contains(RoleName.STAFF) ? findShop(request.getShopId()) : null;
+		List<Role> newRoles = roles.stream().map(name -> roleRepository.findByName(name).orElseThrow()).toList();
 
 		// A new email or number has not been proven to belong to the user yet.
 		user.setEmailVerified(user.isEmailVerified() && email != null && email.equalsIgnoreCase(user.getEmail()));
 		user.setMobileVerified(user.isMobileVerified() && Objects.equals(mobileNumber, user.getMobileNumber()));
-		user.setRole(roleRepository.findByName(request.getRole()).orElseThrow());
+		user.getRoles().stream().filter(name -> !roles.contains(name)).forEach(user::removeRole);
+		newRoles.forEach(user::addRole);
 		user.setShop(shop);
 		user.setFullName(request.getFullName().trim());
 		user.setEmail(email);

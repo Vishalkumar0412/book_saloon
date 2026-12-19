@@ -18,4 +18,6 @@ turn on Google login, copy `.env.example` to `.env.local`.
   it when it expires, and checks responses with Zod.
 - `src/admin`: the admin pages, their backend calls (`queries.ts`) and data formats (`schemas.ts`).
 - `src/auth`: login calls and the saved session.
+- `src/lib/theme.ts`: light, dark and every daisyUI theme, saved in the browser. Our own themes, `salon` and
+  `salon-night`, are in `src/index.css`.
 - `src/router.tsx`: all pages.

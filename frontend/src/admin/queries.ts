@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { api } from '../lib/api'
+import { showToast } from '../lib/toast'
 import {
   auditLogSchema,
   dashboardSchema,
@@ -73,6 +74,8 @@ export interface Change {
   /** Below /admin, e.g. "/shops". */
   path: string
   body?: unknown
+  /** Shown once it has worked, e.g. "Shop approved". */
+  done: string
 }
 
 /** Any create, update or delete. Stays pending until the data on screen is fresh again. */
@@ -80,6 +83,17 @@ export function useChange() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ method, path, body }: Change) => api(`/admin${path}`, z.unknown(), { method, body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
+    onSuccess: async (_, { done }) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin'] })
+      showToast(done)
+    },
   })
 }
+
+/** Approves, rejects, activates or deactivates a shop. */
+export const changeStatus = (shopId: string, status: 'ACTIVE' | 'INACTIVE', done: string): Change => ({
+  method: 'PATCH',
+  path: `/shops/${shopId}/status`,
+  body: { status },
+  done,
+})

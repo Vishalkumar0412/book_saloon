@@ -41,7 +41,7 @@ class AuditLogListenerTests {
 		em.find(User.class, user.getId()).markDeleted();
 		em.flush();
 
-		List<AuditLog> logs = logsFor(user.getId());
+		List<AuditLog> logs = logsFor(user.getId(), "User");
 		assertThat(logs).extracting(AuditLog::getAction)
 				.containsExactly(AuditAction.CREATED, AuditAction.UPDATED, AuditAction.DELETED);
 		assertThat(logs).allSatisfy(log -> {
@@ -49,11 +49,23 @@ class AuditLogListenerTests {
 			assertThat(log.getEntityType()).isEqualTo("User");
 		});
 		assertThat(logs.get(0).getChanges()).containsEntry("fullName", "Old Name")
-				.containsEntry("emailVerified", false)
-				.containsEntry("role", user.getRole().getId().toString());
+				.containsEntry("emailVerified", false);
 		assertThat(logs.get(1).getChanges())
 				.isEqualTo(Map.of("fullName", Map.of("old", "Old Name", "new", "New Name")));
 		assertThat(logs.get(2).getChanges()).containsEntry("status", Map.of("old", "ACTIVE", "new", "DELETED"));
+	}
+
+	@Test
+	@Transactional
+	void recordsRoleChangesInTheHistoryOfTheUser() {
+		User user = saveUser();
+		user.removeRole(RoleName.CUSTOMER);
+		em.flush();
+
+		List<AuditLog> logs = logsFor(user.getId(), "UserRole");
+		assertThat(logs).extracting(AuditLog::getAction).containsExactly(AuditAction.CREATED, AuditAction.DELETED);
+		assertThat(logs.getFirst().getChanges()).containsEntry("role", "CUSTOMER");
+		assertThat(user.getRoles()).isEmpty();
 	}
 
 	@Test
@@ -61,19 +73,19 @@ class AuditLogListenerTests {
 		TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 		UUID id = transaction.execute(status -> {
 			User user = saveUser();
-			assertThat(logsFor(user.getId())).hasSize(1).first().extracting(AuditLog::getActor).isEqualTo("SYSTEM");
+			assertThat(logsFor(user.getId(), "User")).hasSize(1).first().extracting(AuditLog::getActor).isEqualTo("SYSTEM");
 			status.setRollbackOnly();
 			return user.getId();
 		});
 
-		assertThat(logsFor(id)).isEmpty();
+		assertThat(logsFor(id, "User")).isEmpty();
 	}
 
 	private User saveUser() {
 		User user = new User();
 		user.setFullName("Old Name");
 		user.setEmail(UUID.randomUUID() + "@example.com");
-		user.setRole(em.createQuery("from Role where name = :name", Role.class)
+		user.addRole(em.createQuery("from Role where name = :name", Role.class)
 				.setParameter("name", RoleName.CUSTOMER)
 				.getSingleResult());
 		em.persist(user);
@@ -81,9 +93,11 @@ class AuditLogListenerTests {
 		return user;
 	}
 
-	private List<AuditLog> logsFor(UUID entityId) {
-		return em.createQuery("from AuditLog where entityId = :id order by createdAt", AuditLog.class)
+	private List<AuditLog> logsFor(UUID entityId, String entityType) {
+		return em.createQuery("from AuditLog where entityId = :id and entityType = :type order by createdAt",
+						AuditLog.class)
 				.setParameter("id", entityId)
+				.setParameter("type", entityType)
 				.getResultList();
 	}
 

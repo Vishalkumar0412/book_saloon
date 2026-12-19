@@ -109,7 +109,7 @@ class ShopPersistenceTests {
 		user.setFullName("Test User");
 		user.setEmail(UUID.randomUUID() + "@example.com");
 		user.setGoogleId(UUID.randomUUID().toString());
-		user.setRole(em.createQuery("from Role where name = :name", Role.class)
+		user.addRole(em.createQuery("from Role where name = :name", Role.class)
 				.setParameter("name", roleName)
 				.getSingleResult());
 		return user;

@@ -37,7 +37,7 @@ export function MigrationsPage() {
                       <td>{migration.version ?? 'Repeatable'}</td>
                       <td>
                         <div className="font-medium">{migration.description}</div>
-                        <div className="text-xs opacity-70">{migration.script}</div>
+                        <div className="text-xs opacity-85">{migration.script}</div>
                       </td>
                       <td>
                         <StatusBadge status={migration.state} />

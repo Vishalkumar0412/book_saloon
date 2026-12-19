@@ -1,4 +1,5 @@
-import { type ComponentProps, useRef } from 'react'
+import { type ComponentProps, useEffect, useId, useRef } from 'react'
+import { FieldFrame } from './Field'
 
 interface SearchInputProps extends Omit<ComponentProps<'input'>, 'onChange'> {
   onSearch: (text: string) => void
@@ -7,6 +8,7 @@ interface SearchInputProps extends Omit<ComponentProps<'input'>, 'onChange'> {
 /** Reports the text once typing pauses, so there is no request for every key. */
 export function SearchInput({ onSearch, ...input }: SearchInputProps) {
   const timer = useRef<number>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
   return (
     <input
       type="search"
@@ -20,5 +22,14 @@ export function SearchInput({ onSearch, ...input }: SearchInputProps) {
       // Enter would submit the form around it
       onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
     />
+  )
+}
+
+export function SearchField({ label, ...input }: SearchInputProps & { label: string }) {
+  const id = useId()
+  return (
+    <FieldFrame id={id} label={label}>
+      <SearchInput id={id} {...input} />
+    </FieldFrame>
   )
 }

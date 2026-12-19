@@ -51,7 +51,7 @@ public class AdminReportService {
 		}
 		Map<RoleName, Long> users = new EnumMap<>(RoleName.class);
 		for (RoleName role : RoleName.values()) {
-			users.put(role, userRepository.countByRoleNameAndStatusNot(role, UserStatus.DELETED));
+			users.put(role, userRepository.countWithRole(role));
 		}
 		return new DashboardResponse(shops, users, userRepository.countByStatus(UserStatus.SUSPENDED));
 	}

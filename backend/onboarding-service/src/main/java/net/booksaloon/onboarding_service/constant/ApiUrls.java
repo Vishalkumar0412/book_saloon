@@ -32,6 +32,16 @@ public final class ApiUrls {
 	public static final String ADMIN_SHOP_IMAGES = ADMIN_SHOP + "/images";
 	public static final String ADMIN_SHOP_IMAGE = ADMIN_SHOP_IMAGES + "/{imageId}";
 
+	/** Everything below this needs the SHOP_OWNER role, see SecurityConfig. */
+	private static final String OWNER = API_V1 + "/owner";
+	public static final String OWNER_ALL = OWNER + "/**";
+	public static final String OWNER_SHOPS = OWNER + "/shops";
+	public static final String OWNER_SHOP = OWNER_SHOPS + "/{id}";
+	public static final String OWNER_SHOP_STAFF = OWNER_SHOP + "/staff";
+	public static final String OWNER_SHOP_STAFF_MEMBER = OWNER_SHOP_STAFF + "/{staffId}";
+	public static final String OWNER_SHOP_IMAGES = OWNER_SHOP + "/images";
+	public static final String OWNER_SHOP_IMAGE = OWNER_SHOP_IMAGES + "/{imageId}";
+
 	public static final String ERROR = "/error";
 
 	public static final String SWAGGER_UI_PAGE = "/swagger-ui.html";
