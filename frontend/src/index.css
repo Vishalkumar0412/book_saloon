@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+@plugin 'daisyui';
+
+/* daisyUI's light theme with a darker red, because its default is too pale to read as text */
+@plugin 'daisyui/theme' {
+  name: 'light';
+  default: true;
+  --color-error: oklch(52% 0.2 25);
+  --color-error-content: oklch(98% 0.01 25);
+}
